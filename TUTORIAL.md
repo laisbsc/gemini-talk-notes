@@ -57,7 +57,7 @@ Create a project and add the dependencies:
 ```bash
 uv init --package --python 3.14 talk-notes
 cd talk-notes
-uv add "pydantic-ai-slim[google]"
+uv add "pydantic-ai-slim[google]" logfire
 uv add --dev pydantic-evals pytest pytest-asyncio
 ```
 
@@ -70,14 +70,15 @@ echo ".env" >> .gitignore
 
 Every command in this guide passes the file to uv with `--env-file .env`.
 
-The finished code lives in four files under `src/talk_notes/`:
+The finished code lives in five files under `src/talk_notes/`:
 
 ```
 src/talk_notes/
 ├── schemas.py    # what each step returns
 ├── agents.py     # the two agents
 ├── pipeline.py   # runs step 1, then step 2
-└── cli.py        # the talk-notes command
+├── cli.py        # the talk-notes command
+└── telemetry.py  # Logfire setup
 ```
 
 ## Define the output schemas {#schemas}
@@ -190,11 +191,14 @@ from dataclasses import dataclass
 
 from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext, WebSearchTool
 from pydantic_ai.capabilities import NativeTool
+from pydantic_ai.models.google import GoogleModelSettings
 
 from .schemas import RawNotes, TalkNotes
 
 WATCH_MODEL = os.getenv('TALK_NOTES_WATCH_MODEL', 'google:gemini-4-argon')
 ENRICH_MODEL = os.getenv('TALK_NOTES_ENRICH_MODEL', 'google:gemini-3.5-flash-lite')
+
+SHOW_THOUGHTS = GoogleModelSettings(google_thinking_config={'include_thoughts': True})
 
 watcher = Agent(
     WATCH_MODEL,
@@ -206,6 +210,7 @@ watcher = Agent(
         'timestamps shown in the video player. In each chapter, note what is said and any code '
         'or commands shown on screen. List every library, framework and service mentioned.'
     ),
+    model_settings=SHOW_THOUGHTS,
     retries={'output': 0},
     defer_model_check=True,
 )
@@ -213,6 +218,9 @@ watcher = Agent(
 
 A few things to note:
 
+* `include_thoughts` asks Gemini to include a summary of its reasoning when it produces one.
+  Gemini does not return summaries for every request, so treat them as a bonus in the
+  [tracing](#trace) section, not something to build on.
 * `retries={'output': 0}` is the first half of the two-step design. If Gemini's answer
   somehow fails to parse, the run fails fast instead of watching the talk again.
 * `defer_model_check=True` lets you import the module without an API key, which the offline
@@ -245,6 +253,7 @@ enricher = Agent(
         'For each tool mentioned, search the web for its official documentation and link to it.'
     ),
     capabilities=[NativeTool(WebSearchTool())],
+    model_settings=SHOW_THOUGHTS,
     retries={'output': 3},
     defer_model_check=True,
 )
@@ -285,6 +294,7 @@ which lets Gemini look closely at the parts of a long video it needs.
 ```python
 from dataclasses import dataclass
 
+import logfire
 from pydantic_ai import RunUsage, VideoUrl
 
 from .agents import EnrichDeps, enricher, watcher
@@ -302,7 +312,9 @@ class TalkNotesResult:
 async def watch(video_url: str) -> tuple[RawNotes, RunUsage]:
     """Step 1: Gemini watches the video and writes raw notes."""
     video = VideoUrl(url=video_url, vendor_metadata={'media_processing': 'AGENTIC'})
-    result = await watcher.run(['Take notes on this talk.', video])
+    with logfire.span('watch {video_url}', video_url=video_url) as span:
+        result = await watcher.run(['Take notes on this talk.', video])
+        span.set_attribute('raw_notes', result.output)
     return result.output, result.usage
 
 
@@ -312,7 +324,9 @@ async def enrich(raw: RawNotes) -> tuple[TalkNotes, RunUsage]:
         duration = to_seconds(raw.duration)
     except ValueError:
         duration = None
-    result = await enricher.run(raw.model_dump_json(indent=2), deps=EnrichDeps(duration_seconds=duration))
+    with logfire.span('enrich {title}', title=raw.title, duration_seconds=duration) as span:
+        result = await enricher.run(raw.model_dump_json(indent=2), deps=EnrichDeps(duration_seconds=duration))
+        span.set_attribute('notes', result.output)
     return result.output, result.usage
 
 
@@ -324,6 +338,9 @@ async def take_notes(video_url: str) -> TalkNotesResult:
 
 Converting the duration happens in plain Python, not in the model. Anything you can compute
 reliably in code, compute in code, and leave the model the parts that need judgment.
+
+The two `logfire.span` blocks give each step its own span in the trace, with the step's result
+attached. They do nothing until Logfire is configured, which the next section covers.
 
 The [`cli.py`](src/talk_notes/cli.py) file wraps this in a `talk-notes` command. Register it in
 `pyproject.toml`:
@@ -354,6 +371,44 @@ notes written to notes.md
 If step 2 shows more than one request, a validation rule caught a problem and the model fixed
 it. Open `notes.md` to see the result: every chapter timestamp links to that moment in the
 video.
+
+## Trace every run with Logfire {#trace}
+
+The watch step is a black box from the terminal: you see the raw notes come out, but not how
+Gemini got there. [Pydantic Logfire](https://logfire.pydantic.dev) opens the box. Create
+`src/talk_notes/telemetry.py`:
+
+```python
+import logfire
+
+
+def configure_logfire() -> None:
+    logfire.configure(service_name='talk-notes', send_to_logfire='if-token-present', console=False)
+    logfire.instrument_pydantic_ai()
+```
+
+* `send_to_logfire='if-token-present'` means the CLI works unchanged without a Logfire token:
+  nothing is sent anywhere.
+* `console=False` keeps Logfire's own output off stdout, so `talk-notes url > notes.md` still
+  works.
+* `instrument_pydantic_ai()` records every agent run, model request, thought summary, built-in
+  tool call and validation retry.
+
+Call `configure_logfire()` first thing in `cli.py`'s `main()`, then authenticate and pick a
+project:
+
+```bash
+uv run logfire auth
+uv run logfire projects use <your-project>
+uv run --env-file .env talk-notes "https://www.youtube.com/watch?v=wXjZdrS3LqA" --out notes.md
+```
+
+Open the run in Logfire. Under the `watch` span you will find one `chat gemini-4-argon` request.
+Expand its output messages: each `media_processing` tool call is Gemini's agentic video
+processing jumping to a part of the video, and any `thinking` parts show what it reasoned
+about on the way. Under `enrich` you will see one tool call per Google Search, and if a
+validation rule fired, a second model request carrying your `ModelRetry` message. Token counts
+per request sit on each span, which is the fastest way to see what a retry costs.
 
 ## Iterate on step 2 without re-watching {#iterate}
 
@@ -458,8 +513,8 @@ changing step 2, and you'll see whether your change made the notes better or wor
   reject any `docs_url` that didn't come from a search result.
 * **Search your own documents.** Swap `WebSearchTool` for `FileSearchTool` to ground step 2
   in a Gemini File Search store instead of the web.
-* **Trace each step.** Pydantic AI is instrumented with OpenTelemetry, so you can send traces
-  of both steps to any OpenTelemetry backend.
+* **Send traces elsewhere.** Logfire is built on OpenTelemetry, so the same spans can go to
+  any OpenTelemetry backend, or to both at once.
 * **Process a playlist.** `enrich()` is a plain async function, so you can run step 2 for many
   saved talks concurrently with `asyncio.gather`.
 
@@ -470,4 +525,5 @@ changing step 2, and you'll see whether your change made the notes better or wor
 * [Structured output in Pydantic AI](https://pydantic.dev/docs/ai/core-concepts/output/)
 * [Retries in Pydantic AI](https://pydantic.dev/docs/ai/core-concepts/retries/)
 * [Pydantic Evals](https://pydantic.dev/docs/ai/evals/evals/)
+* [Pydantic Logfire](https://logfire.pydantic.dev/docs/)
 * [Gemini video understanding](https://ai.google.dev/gemini-api/docs/generate-content/video-understanding)

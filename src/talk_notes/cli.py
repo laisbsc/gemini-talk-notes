@@ -9,6 +9,7 @@ from pydantic_ai import RunUsage
 
 from .pipeline import enrich, watch
 from .schemas import RawNotes
+from .telemetry import configure_logfire
 
 
 def describe(step: str, usage: RunUsage) -> str:
@@ -38,6 +39,7 @@ async def run(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    configure_logfire()
     parser = argparse.ArgumentParser(prog='talk-notes', description='Turn a YouTube talk into validated notes.')
     parser.add_argument('video_url', help='A public YouTube URL.')
     parser.add_argument('--save-raw', type=Path, metavar='FILE', help='Save step 1 raw notes to FILE.')

@@ -19,6 +19,7 @@ from pydantic_evals.evaluators import Evaluator, EvaluatorContext, LLMJudge
 
 from talk_notes import RawNotes, TalkNotes, enrich
 from talk_notes.schemas import to_seconds
+from talk_notes.telemetry import configure_logfire
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 JUDGE_MODEL = 'google:gemini-3.8-flash'
@@ -69,5 +70,6 @@ dataset = Dataset[RawNotes, TalkNotes, None](
 
 
 if __name__ == '__main__':
+    configure_logfire()
     report = dataset.evaluate_sync(enrich_task)
     report.print(include_input=False, include_output=False)

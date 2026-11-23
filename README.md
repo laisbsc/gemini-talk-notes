@@ -35,6 +35,20 @@ Options:
 
 Set `TALK_NOTES_WATCH_MODEL` or `TALK_NOTES_ENRICH_MODEL` to use different models.
 
+## Tracing with Logfire
+
+Both agents are instrumented with [Pydantic Logfire](https://logfire.pydantic.dev). With a
+token set, every run shows the model's thoughts, where Gemini jumped to in the video,
+each Google Search for a docs link, and every validation retry. Without a token nothing is sent.
+
+```bash
+uv run logfire --region us auth           # once per machine
+uv run logfire --region us projects use lais   # writes .logfire/ (git-ignored)
+uv run --env-file .env talk-notes "https://www.youtube.com/watch?v=wXjZdrS3LqA"
+```
+
+Or set `LOGFIRE_TOKEN` in `.env` instead of using `projects use`.
+
 ## Project layout
 
 ```

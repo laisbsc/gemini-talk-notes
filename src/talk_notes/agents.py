@@ -12,11 +12,16 @@ from dataclasses import dataclass
 
 from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext, WebSearchTool
 from pydantic_ai.capabilities import NativeTool
+from pydantic_ai.models.google import GoogleModelSettings
 
 from .schemas import RawNotes, TalkNotes
 
 WATCH_MODEL = os.getenv('TALK_NOTES_WATCH_MODEL', 'google:gemini-4-argon')
 ENRICH_MODEL = os.getenv('TALK_NOTES_ENRICH_MODEL', 'google:gemini-3.5-flash-lite')
+
+# Ask Gemini to include thought summaries when it produces them, so they show up in Logfire
+# next to the video seeks and searches. Gemini returns them inconsistently: treat them as a bonus.
+SHOW_THOUGHTS = GoogleModelSettings(google_thinking_config={'include_thoughts': True})
 
 watcher = Agent(
     WATCH_MODEL,
@@ -28,6 +33,7 @@ watcher = Agent(
         'timestamps shown in the video player. In each chapter, note what is said and any code '
         'or commands shown on screen. List every library, framework and service mentioned.'
     ),
+    model_settings=SHOW_THOUGHTS,
     retries={'output': 0},
     defer_model_check=True,
 )
@@ -51,6 +57,7 @@ enricher = Agent(
         'For each tool mentioned, search the web for its official documentation and link to it.'
     ),
     capabilities=[NativeTool(WebSearchTool())],
+    model_settings=SHOW_THOUGHTS,
     retries={'output': 3},
     defer_model_check=True,
 )

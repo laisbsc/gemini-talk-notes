@@ -6,7 +6,8 @@ readme = "README.md"
 authors = [{ name = "Laís Carvalho", email = "lais@pydantic.dev" }]
 requires-python = ">=3.14"
 dependencies = [
-    "pydantic-ai-slim[google]==2.63.0",
+    "logfire>=5.4.0",
+    "pydantic-ai-slim[google]==2.71.0",
 ]
 
 [project.scripts]
@@ -18,7 +19,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "pydantic-evals==2.63.0",
+    "pydantic-evals==2.71.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1",
@@ -46,3 +47,7 @@ venv = ".venv"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+[tool.logfire]
+# Tests and library use never configure Logfire; silence the "not configured" warning.
+ignore_no_config = true
