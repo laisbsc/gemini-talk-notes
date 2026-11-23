@@ -403,7 +403,9 @@ uv run logfire projects use <your-project>
 uv run --env-file .env talk-notes "https://www.youtube.com/watch?v=wXjZdrS3LqA" --out notes.md
 ```
 
-Open the run in Logfire. Under the `watch` span you will find one `chat gemini-4-argon` request.
+Open the run in Logfire, or look at [this public trace](https://logfire-us.pydantic.dev/public-trace/8963cf38-a6e0-4cd3-9b0f-41985270cf3e?spanId=d98f7baac7133907)
+of the sample talk if you have not run it yet. Under the `watch` span you will find one
+`chat gemini-4-argon` request.
 Expand its output messages: each `media_processing` tool call is Gemini's agentic video
 processing jumping to a part of the video, and any `thinking` parts show what it reasoned
 about on the way. Under `enrich` you will see one tool call per Google Search, and if a
