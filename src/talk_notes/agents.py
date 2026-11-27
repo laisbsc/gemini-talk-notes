@@ -10,8 +10,8 @@
 import os
 from dataclasses import dataclass
 
-from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext, WebSearchTool
-from pydantic_ai.capabilities import NativeTool
+from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
+from pydantic_ai.capabilities import WebSearch
 from pydantic_ai.models.google import GoogleModelSettings
 
 from .schemas import RawNotes, TalkNotes
@@ -56,7 +56,7 @@ enricher = Agent(
         'Use only what the raw notes say: never invent content. '
         'For each tool mentioned, search the web for its official documentation and link to it.'
     ),
-    capabilities=[NativeTool(WebSearchTool())],
+    capabilities=[WebSearch()],
     model_settings=SHOW_THOUGHTS,
     retries={'output': 3},
     defer_model_check=True,

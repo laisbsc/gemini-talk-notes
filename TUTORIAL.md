@@ -189,8 +189,8 @@ JSON that matches the schema directly, using Gemini's structured output feature.
 import os
 from dataclasses import dataclass
 
-from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext, WebSearchTool
-from pydantic_ai.capabilities import NativeTool
+from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
+from pydantic_ai.capabilities import WebSearch
 from pydantic_ai.models.google import GoogleModelSettings
 
 from .schemas import RawNotes, TalkNotes
@@ -230,9 +230,11 @@ A few things to note:
 
 ## Step 2: validate and enrich {#enrich}
 
-The second agent runs on a cheaper model and only ever sees text. It also gets Google Search
-as a native tool, to find each tool's documentation. On Gemini 3 and later models, native
-tools and structured output work together in a single request.
+The second agent runs on a cheaper model and only ever sees text. It also gets the
+`WebSearch` capability, to find each tool's documentation. On Gemini, `WebSearch()` uses
+Google Search as a native tool, so the search runs on Google's side with no extra setup. On
+Gemini 3 and later models, native tools and structured output work together in a single
+request.
 
 ```python
 @dataclass(frozen=True)
@@ -252,7 +254,7 @@ enricher = Agent(
         'Use only what the raw notes say: never invent content. '
         'For each tool mentioned, search the web for its official documentation and link to it.'
     ),
-    capabilities=[NativeTool(WebSearchTool())],
+    capabilities=[WebSearch()],
     model_settings=SHOW_THOUGHTS,
     retries={'output': 3},
     defer_model_check=True,
@@ -391,7 +393,7 @@ def configure_logfire() -> None:
   nothing is sent anywhere.
 * `console=False` keeps Logfire's own output off stdout, so `talk-notes url > notes.md` still
   works.
-* `instrument_pydantic_ai()` records every agent run, model request, thought summary, built-in
+* `instrument_pydantic_ai()` records every agent run, model request, thought summary, native
   tool call and validation retry.
 
 Call `configure_logfire()` first thing in `cli.py`'s `main()`, then authenticate and pick a
@@ -513,8 +515,9 @@ changing step 2, and you'll see whether your change made the notes better or wor
 * **Check citations against search results.** An output validator can read the run's
   messages through `ctx.messages`, including the sources Google Search returned. You could
   reject any `docs_url` that didn't come from a search result.
-* **Search your own documents.** Swap `WebSearchTool` for `FileSearchTool` to ground step 2
-  in a Gemini File Search store instead of the web.
+* **Search your own documents.** Replace `WebSearch()` with
+  `NativeTool(FileSearchTool(file_store_ids=[...]))` to ground step 2 in a Gemini File Search
+  store instead of the web.
 * **Send traces elsewhere.** Logfire is built on OpenTelemetry, so the same spans can go to
   any OpenTelemetry backend, or to both at once.
 * **Process a playlist.** `enrich()` is a plain async function, so you can run step 2 for many
