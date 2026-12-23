@@ -448,15 +448,15 @@ wheels = [
 
 [[package]]
 name = "logfire"
-version = "6.0.0"
+version = "6.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "logfire-cli" },
-    { name = "logfire-sdk" },
+    { name = "logfire-sdk", extra = ["rich"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f8/f0/fdf731397938bc71c733a38e49562f70556c4a0fcc1238fdfb369705ce35/logfire-6.0.0.tar.gz", hash = "sha256:6ac29419047fa387c4d0def1fde2e3e822178aecd41fca635d38b8e4546d9144", size = 3287, upload-time = "2026-11-19T18:11:41.71Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/e6/5ce1a06d57301ef256a746bf8633547560079c33b9b5844a3350098caebc/logfire-6.3.0.tar.gz", hash = "sha256:5abe7b560c67cfb70f7473b128ba31b136e69f4605bf1c57637d833204525b98", size = 3338, upload-time = "2026-12-19T15:32:12.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/67/75/f004bdbac869e8c43fcccdaaa159a6ade7314d58be83b875506dfb4b8f6b/logfire-6.0.0-py3-none-any.whl", hash = "sha256:9e3eb706ba657c13ca1a208fe9ab1c012274ee417d00afeab59e8cd820e74d41", size = 3106, upload-time = "2026-11-19T18:11:36.263Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/d7/07d7e24d8b955b2e8db54ce668d72e43ec557c7d73505cc2c6b65019d846/logfire-6.3.0-py3-none-any.whl", hash = "sha256:1f75ec1982a35192045d6be40c0b2a21c186690444f8bc61a62d92ed6841c7e6", size = 3143, upload-time = "2026-12-19T15:32:08.501Z" },
 ]
 
 [[package]]
@@ -494,7 +494,7 @@ wheels = [
 
 [[package]]
 name = "logfire-sdk"
-version = "6.0.0"
+version = "6.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -506,12 +506,16 @@ dependencies = [
     { name = "opentelemetry-semantic-conventions" },
     { name = "protobuf" },
     { name = "requests" },
-    { name = "rich" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ad/ed/21c4fa9d1506de74aec5093897a5db79fdade3488cd29d8a65b814942dd1/logfire_sdk-6.0.0.tar.gz", hash = "sha256:4b51a17c7db1a7fe2589ac36271a9f9099c5fa303d6f600a6e3ef2a0ce926de3", size = 1519185, upload-time = "2026-11-19T18:11:44.114Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/59/1e/671f43b131f843d6535eaf823f30bc69a83e607766569ed9c048136b27b5/logfire_sdk-6.3.0.tar.gz", hash = "sha256:931d65e6ee54d2098de501c275f95e1efe070ffbc128c5f1d582d280b016971d", size = 1503366, upload-time = "2026-12-19T15:32:14.726Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/76/03/a402a4b3c2ac851455c0e64d612bf8224b8f8b392a02ad09d817d15c9389/logfire_sdk-6.0.0-py3-none-any.whl", hash = "sha256:de9eda5e051084572602def7331042a56c64d3c006629200ddb5fe7bba8dfa3e", size = 1042527, upload-time = "2026-11-19T18:11:39.959Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/d7/c26bb7095f4c6368e0ae282a790c01fde71921e38ab15930bcfaa967b90d/logfire_sdk-6.3.0-py3-none-any.whl", hash = "sha256:43189a16faf8ede8c32e367c732276d2bd14221dbbc7f832b3350dd28fc3b3a3", size = 1002025, upload-time = "2026-12-19T15:32:11.29Z" },
+]
+
+[package.optional-dependencies]
+rich = [
+    { name = "rich" },
 ]
 
 [[package]]
@@ -1053,7 +1057,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "logfire", specifier = ">=5.4.0" },
+    { name = "logfire", specifier = ">=6.3.0" },
     { name = "pydantic-ai-slim", extras = ["google"], specifier = "==2.71.0" },
 ]
 
